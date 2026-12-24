@@ -1,0 +1,75 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pengambilan Dapur</title>
+<style>
+:root{color-scheme:light;--bg:#e8eeec;--card:#fff;--ink:#14302b;--mut:#587069;--line:#c5d3ce;--acc:#0f6b57;--on:#fff;--tag:#ffd24a;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1c19;--card:#182b27;--ink:#e6f1ed;--mut:#9bb4ac;--line:#31493f;--acc:#5fd0b0;--on:#0d211c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1c19;--card:#182b27;--ink:#e6f1ed;--mut:#9bb4ac;--line:#31493f;--acc:#5fd0b0;--on:#0d211c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:20px 14px}
+h1{margin:0;font-size:1.7rem}h2{font-size:1.15rem;margin:28px 0 8px}p{margin:4px 0;color:var(--mut)}
+.bon{background:var(--card);border-top:8px solid var(--tag);border-radius:4px 4px 16px 16px;padding:18px;margin-top:14px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label{font-size:.85rem;color:var(--mut);display:block}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}
+.row{display:grid;grid-template-columns:1fr 70px 90px 36px;gap:6px;margin-top:6px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 12px}
+.main{background:var(--acc);color:var(--on);border:0;font-weight:600;width:100%;margin-top:14px;padding:12px}
+:focus-visible{outline:3px solid var(--tag)}
+article{background:var(--card);border-radius:10px;padding:12px 14px;margin-top:8px}
+article header{display:flex;justify-content:space-between;gap:8px;align-items:center}
+ul{margin:6px 0;padding-left:18px}#msg{min-height:1.5em;color:var(--acc);font-weight:600}
+</style></head><body><main>
+<h1>Pengambilan Dapur</h1><p>Isi bon, simpan, lalu petugas gudang menandai barang yang sudah diserahkan.</p>
+<form class="bon" id="f">
+<div class="g">
+<label>Nama pengambil<input id="nama" required></label>
+<label>Bagian<input id="bagian" value="Dapur" required></label>
+<label>Tanggal<input id="tgl" type="date" required></label>
+<label>Shift<select id="shift"><option>Pagi</option><option>Siang</option><option>Malam</option></select></label>
+</div>
+<h2>Barang yang diambil</h2><div id="items"></div>
+<button type="button" id="add">Tambah barang</button>
+<label style="margin-top:10px">Keterangan<input id="ket"></label>
+<button class="main" id="save">Simpan bon</button><div id="msg" role="status"></div>
+</form>
+<h2>Riwayat bon</h2><input id="cari" placeholder="Cari nama, barang, atau tanggal" aria-label="Cari riwayat">
+<button type="button" id="csv">Unduh CSV</button>
+<div id="list"><p>Memuat riwayat…</p></div>
+</main><script>
+const $=i=>document.getElementById(i);
+let data=[],ready=false;
+function el(t,x){const e=document.createElement(t);if(x!=null)e.textContent=x;return e}
+function addRow(){const r=el('div');r.className='row';
+for(const [ph,t] of [['Nama barang','text'],['Jml','number']]){const i=el('input');i.type=t;i.placeholder=ph;i.ariaLabel=ph;i.required=true;if(t=='number'){i.min='0.01';i.step='any'}r.append(i)}
+const s=el('select');s.ariaLabel='Satuan';'kg,gr,liter,pcs,ikat,pak,dus,karung,tabung'.split(',').forEach(u=>s.append(el('option',u)));
+const d=el('button','×');d.type='button';d.ariaLabel='Hapus baris';d.onclick=()=>{if($('items').children.length>1)r.remove()};
+r.append(s,d);$('items').append(r)}
+function today(){const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+function draw(){const q=$('cari').value.toLowerCase(),L=$('list');L.textContent='';
+const v=data.filter(b=>JSON.stringify(b).toLowerCase().includes(q)).sort((a,b)=>b.waktu-a.waktu);
+if(!v.length){L.append(el('p',data.length?'Tidak ada bon yang cocok.':'Belum ada bon. Isi form di atas untuk membuat yang pertama.'));return}
+for(const b of v){const a=el('article'),h=el('header'),btn=el('button',b.serah?'Sudah diserahkan':'Tandai diserahkan');
+h.append(el('strong',b.nama+', '+b.bagian),btn);
+btn.disabled=!!b.serah;btn.onclick=async()=>{try{b.serah=true;try{simpan()}catch(x){b.serah=false;throw x}draw()}catch(e){$('msg').textContent='Gagal mengubah status. Penyimpanan browser tidak tersedia.'}};
+const u=el('ul');(b.items||[]).forEach(i=>u.append(el('li',i.n+': '+i.j+' '+i.s)));
+a.append(h,el('p',b.tgl+', shift '+b.shift),u);if(b.ket)a.append(el('p',b.ket));L.append(a)}}
+$('f').onsubmit=async e=>{e.preventDefault();if(!ready)return;
+const b={nama:$('nama').value.trim(),bagian:$('bagian').value.trim(),tgl:$('tgl').value,shift:$('shift').value,ket:$('ket').value.trim(),serah:false,waktu:Date.now(),
+items:[...$('items').children].map(r=>({n:r.children[0].value.trim(),j:r.children[1].value,s:r.children[2].value}))};
+const id='b'+b.waktu+Math.random().toString(36).slice(2,6);$('save').disabled=true;
+try{data.push({...b,id});try{simpan()}catch(x){data.pop();throw x}draw()
+$('msg').textContent='Bon tersimpan di perangkat ini.';$('items').textContent='';addRow();$('ket').value=''}
+catch(x){$('msg').textContent='Bon belum tersimpan. Penyimpanan browser penuh atau diblokir.'}
+$('save').disabled=false};
+$('add').onclick=addRow;$('cari').oninput=draw;$('tgl').value=today();addRow();
+const KEY='bon-dapur';
+let rusak=false;
+function simpan(){if(rusak)throw Error('data rusak');localStorage.setItem(KEY,JSON.stringify(data))}
+try{data=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){rusak=true;$('msg').textContent='Data tersimpan tidak bisa dibaca. Bon baru tidak akan disimpan.'}
+ready=true;draw();
+$('csv').onclick=()=>{const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+const rows=[['Tanggal','Shift','Nama','Bagian','Barang','Jumlah','Satuan','Keterangan','Diserahkan']];
+data.forEach(b=>b.items.forEach(i=>rows.push([b.tgl,b.shift,b.nama,b.bagian,i.n,i.j,i.s,b.ket,b.serah?'Ya':'Belum'])));
+const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));a.download='bon-dapur.csv';a.click();URL.revokeObjectURL(a.href)};
+</script></body></html>
