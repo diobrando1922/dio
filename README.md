@@ -10,4 +10,4 @@ Data tersimpan di browser masing-masing perangkat (localStorage), tidak dibagika
 Untuk dipakai bersama satu tim, perlu ditambahkan server atau database.
 
 ## Lisensi
-MIT. Ganti [NAMA PEMILIK] di file LICENSE.
+MIT. Ganti [DIo] di file LICENSE.
